@@ -119,3 +119,93 @@ export async function getSettings(): Promise<Settings> {
 export async function saveSettings(settings: Settings): Promise<void> {
   await setItem(SETTINGS_KEY, JSON.stringify(settings))
 }
+
+// ── Dashboard widget ──
+// Plain string keys read by public/widget/manifest.json (source.localStorage).
+// Must stay in sync with the manifest's config section.
+
+export const WIDGET_KEYS = {
+  station: 'widgetStationId',
+  platform: 'widgetPlatform',
+  station2: 'widgetStationId2',
+  platform2: 'widgetPlatform2',
+} as const
+
+export interface WidgetTargetSetting {
+  stationId: string
+  platform: number
+}
+
+export interface WidgetSettings {
+  primary: WidgetTargetSetting | null
+  secondary: WidgetTargetSetting | null
+}
+
+/** Whether the Even app bridge is available (widget settings only work there). */
+export function hasBridge(): boolean {
+  return bridge !== null
+}
+
+async function getWidgetItem(key: string): Promise<string> {
+  if (bridge) {
+    try {
+      return ((await bridge.getLocalStorage(key)) as string) || ''
+    } catch {
+      return ''
+    }
+  }
+  try { return window.localStorage.getItem(key) || '' } catch { return '' }
+}
+
+/**
+ * Write a widget key and report whether it stuck. Unlike setItem, this
+ * doesn't silently fall back: the widget can only read bridge storage.
+ */
+async function setWidgetItem(key: string, value: string): Promise<boolean> {
+  if (bridge) {
+    try {
+      return (await bridge.setLocalStorage(key, value)) === true
+    } catch {
+      return false
+    }
+  }
+  // Browser / web demo: no widget exists, keep the UI working.
+  try {
+    window.localStorage.setItem(key, value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function parseTarget(stationId: string, platform: string): WidgetTargetSetting | null {
+  const p = Number(platform)
+  if (!stationId || platform === '' || !Number.isInteger(p)) return null
+  return { stationId, platform: p }
+}
+
+export async function getWidgetSettings(): Promise<WidgetSettings> {
+  const [s1, p1, s2, p2] = await Promise.all([
+    getWidgetItem(WIDGET_KEYS.station),
+    getWidgetItem(WIDGET_KEYS.platform),
+    getWidgetItem(WIDGET_KEYS.station2),
+    getWidgetItem(WIDGET_KEYS.platform2),
+  ])
+  return { primary: parseTarget(s1, p1), secondary: parseTarget(s2, p2) }
+}
+
+/** Save one widget slot. `null` clears it. Returns false if any write failed. */
+export async function saveWidgetTarget(
+  slot: 'primary' | 'secondary',
+  target: WidgetTargetSetting | null
+): Promise<boolean> {
+  const keys =
+    slot === 'primary'
+      ? [WIDGET_KEYS.station, WIDGET_KEYS.platform]
+      : [WIDGET_KEYS.station2, WIDGET_KEYS.platform2]
+  const results = await Promise.all([
+    setWidgetItem(keys[0], target?.stationId ?? ''),
+    setWidgetItem(keys[1], target ? String(target.platform) : ''),
+  ])
+  return results.every(Boolean)
+}

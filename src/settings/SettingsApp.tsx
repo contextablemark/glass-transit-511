@@ -18,6 +18,7 @@ import { DEFAULT_SETTINGS } from '../types'
 import { FavoritesList } from './FavoritesList'
 import { StationSearch } from './StationSearch'
 import { SettingsPanel } from './SettingsPanel'
+import { WidgetSettings } from './WidgetSettings'
 import { DepartureView } from './DepartureView'
 import { getStation } from './search'
 
@@ -173,7 +174,10 @@ export function SettingsApp() {
         )}
 
         {tab === 'settings' && (
-          <SettingsPanel settings={settings} onChange={handleSettingsChange} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <WidgetSettings favorites={favorites} />
+            <SettingsPanel settings={settings} onChange={handleSettingsChange} />
+          </div>
         )}
       </div>
     </div>
