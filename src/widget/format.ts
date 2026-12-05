@@ -65,8 +65,18 @@ export function formatTrainLine(t: TrainArrival, maxChars: number): string {
   const route = t.cars == null && t.route.length <= 3 ? `${t.route} ` : ''
   const cars = t.cars != null ? ` ${t.cars}c` : ''
   const prefix = `${time} ${route}`
-  const room = maxChars - prefix.length - cars.length
-  return prefix + truncate(t.terminal, Math.max(1, room)) + cars
+  const room = Math.max(1, maxChars - prefix.length - cars.length)
+  return prefix + shortTerminal(t.terminal, room) + cars
+}
+
+/**
+ * Fit a terminal name: "Dublin/Pleasanton" → "Dublin" rather than
+ * "Dublin/Ple." when it doesn't fit; otherwise truncate.
+ */
+export function shortTerminal(terminal: string, room: number): string {
+  if (terminal.length <= room) return terminal
+  const head = terminal.split('/')[0].trim()
+  return truncate(head || terminal, room)
 }
 
 export function formatTrains(

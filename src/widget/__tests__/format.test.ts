@@ -59,6 +59,12 @@ describe('formatTrainLine', () => {
     expect(formatTrainLine(train(0), CARD_CHARS)).toBe('Now N Ocean Beach')
   })
 
+  it('drops the part after "/" when a terminal does not fit', () => {
+    const t = train(26, { route: 'Blue', terminal: 'Dublin/Pleasanton', cars: 10 })
+    expect(formatTrainLine(t, COLUMN_CHARS)).toBe('26m Dublin 10c')
+    expect(formatTrainLine({ ...t, terminal: 'Daly City' }, COLUMN_CHARS)).toBe('26m Daly City 10c')
+  })
+
   it('omits BART color, keeps car count, truncates terminal', () => {
     const line = formatTrainLine(bartTrain(12), COLUMN_CHARS)
     expect(line.startsWith('12m Berryessa')).toBe(true)

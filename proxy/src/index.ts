@@ -7,11 +7,14 @@
  * Two modes:
  *   GET  /transit/tripupdates?agency=BA    → uses baked-in key (CDN-cacheable)
  *   POST /transit/tripupdates {agency,apiKey} → uses caller's key (BYOK)
+ *
+ * Plus the Even Hub Dashboard widget endpoint:
+ *   GET  /widget?station=…&platform=…[&station2=…&platform2=…]
  */
 
-interface Env {
-  API_511_KEY?: string
-}
+import { handleWidget, type WidgetEnv } from './widget'
+
+type Env = WidgetEnv
 
 const ALLOWED_PATHS = ['/transit/tripupdates', '/transit/gtfsoperators']
 
@@ -30,6 +33,11 @@ export default {
     }
 
     const url = new URL(request.url)
+
+    // Even Hub Dashboard widget data (see widget.ts)
+    if (url.pathname === '/widget' && request.method === 'GET') {
+      return handleWidget(request, env)
+    }
 
     if (!ALLOWED_PATHS.includes(url.pathname)) {
       return new Response('Not found', { status: 404 })

@@ -46,6 +46,40 @@ Content-Type: application/json
 ```
 Uses the caller's API key. Not cached.
 
+### Dashboard widget (GET)
+```
+GET https://your-worker.workers.dev/widget?station=bart-902409&platform=0&station2=muni-14006&platform2=0
+```
+Data endpoint for the Even Hub Dashboard widget (`public/widget/manifest.json`). Called natively by the Even Realities app every 60s while the widget is on the Dashboard. Returns display-ready strings:
+
+```json
+{
+  "cardTitle": "San Leandro\nBART | Plat. 1",
+  "cardTrains": "3m Berryessa 5c\n6m Dublin 6c\n18m Berryessa 6c",
+  "leftTitle": "San Leandro\nBART | Plat. 1",
+  "leftTrains": "3m Berryessa 5c\n6m Dublin 6c\n18m Berryessa 6c",
+  "rightTitle": "Church St & Dubo.\nMuni | NE Embarc.",
+  "rightTrains": "2m J Embarcadero\n19m J Embarcadero",
+  "updated": "Updated 10:45 AM"
+}
+```
+
+| Param | Required | Meaning |
+|---|---|---|
+| `station` | yes | Station id from `src/data/stations.json` |
+| `platform` | yes | Platform index (`0`-based) |
+| `station2` / `platform2` | no | Second station for the Expanded view. Empty = right column continues station 1 |
+
+- Unknown station → 200 with a "Station not found" message in place of departures.
+- Upstream failure for station 1 → **502**, so the app keeps the last good content.
+- Upstream responses are cached in memory for 30s per isolate.
+- Reads `X-EvenHub-Plugin-Version` and `X-EvenHub-Recipient-Id` (logged only). No user data is stored.
+
+BART car counts in the widget need a BART API key on the Worker (BART stations fall back to GTFS-RT without it):
+```
+npx wrangler secret put BART_API_KEY
+```
+
 ## Rate limits
 
 511.org allows 60 requests per hour per API key by default. For community instances serving multiple users, contact transitdata@511.org to request an increase.
