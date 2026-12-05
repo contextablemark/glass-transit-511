@@ -8,6 +8,7 @@ Scroll between saved station platforms, see upcoming trains with car counts, and
 
 - **Glasses display**: Each page shows one platform for one station — up to 6 trains per page with arrival times and car count
 - **Phone UI**: Tabbed interface — Departures (live view), My Stations (search/manage), Settings
+- **Dashboard widget**: Glanceable departures on the G2 Dashboard without opening the app — one station on the card, an optional second station when expanded
 - **BART data**: [BART Legacy API](https://api.bart.gov/) — richer data including car count, platform number, and destination names. Direct fetch, no proxy needed (CORS supported).
 - **Muni data**: [GTFS-RT](https://gtfs.org/documentation/realtime/reference/) protobuf feeds from [511.org](https://511.org/open-data/transit), decoded client-side. Requires a CORS proxy since 511.org doesn't send CORS headers.
 - **BART fallback**: If the BART Legacy API is unavailable or no BART key is configured, BART stations fall back to GTFS-RT via 511.org (same as Muni).
@@ -45,6 +46,28 @@ Settings :
 ### Per-Platform Favorites
 
 When you add a station, both platforms are favorited by default. Each becomes its own page on the glasses. On the phone UI, you can toggle platforms independently — useful when you only care about one direction for your commute. The Departures tab filters to show only your favorited platforms.
+
+### Dashboard Widget
+
+The app includes an Even Hub [Dashboard widget](https://hub.evenrealities.com/docs/build/widgets) (Even Realities App 2.5.0+). It has two views that share the same data:
+
+| View | Shows |
+|------|-------|
+| **Card** | Your main station platform and its next 6 departures |
+| **Expanded** | The main station on the left, an optional second station on the right (or more departures for the main station if no second station is set) |
+
+```
+San Leandro                 Church St & Dubo.
+BART | Plat. 1              Muni | NE Embarc.
+7m Berryessa 6c             2m J Embarcadero
+10m Berryessa 6c            19m J Embarcadero
+15m Dublin 10c              ...
+Updated 10:56 AM
+```
+
+**Setup:** In the Settings tab, under **Dashboard Widget**, tap **1** next to a saved platform to make it the main station, and **2** to add a second station to the expanded view. Then add the widget to your Dashboard from the Even Realities App.
+
+The widget refreshes every 60 seconds while the Even Realities App is running. Data comes from the community proxy's `/widget` endpoint (see [proxy/README.md](proxy/README.md)), which returns display-ready text. BART car counts appear when the proxy has a `BART_API_KEY` secret; otherwise BART falls back to GTFS-RT.
 
 ## Data Sources
 
@@ -105,6 +128,16 @@ npm run qr -- --ip 192.168.1.100
 npm run pack
 ```
 
+#### Previewing the widget
+
+The regular QR sideload opens only the plugin. To preview the Dashboard widget, scan with **Widget preview** instead:
+
+```bash
+npx evenhub qr --url http://<your-lan-ip>:5174/
+```
+
+In the Even Realities App: **Even Hub → profile → Developer hub → Widget preview**, scan the code, check both Card and Expanded views, use **Reload** after editing `public/widget/*.json`, and **Add to Dashboard** to see it on the glasses. Widget settings are tied to the exact preview URL (including port and trailing slash). The simulator does not preview widgets.
+
 ### Web Demo (Vercel)
 
 The phone UI works as a standalone web app — no glasses required. BART data loads directly in any browser (CORS supported).
@@ -122,11 +155,19 @@ A **community CORS proxy** is included in the app by default — Muni data and B
 
 If you want to run your own proxy (e.g. for higher rate limits or privacy), see [proxy/README.md](proxy/README.md) for Cloudflare Worker setup. Override the proxy URL in Settings → Advanced.
 
+The proxy also serves the Dashboard widget's `/widget` endpoint. The widget's endpoint URL is fixed in `public/widget/manifest.json`, not the Settings override. After changing `proxy/src/`, deploy with `cd proxy && npx wrangler deploy`.
+
 ## Project Structure
 
 ```
 glass-transit-511/
   proxy/                    # Cloudflare Worker (CORS proxy for 511.org GTFS-RT)
+    src/widget.ts           # GET /widget — Dashboard widget data endpoint
+  public/
+    widget/                 # Dashboard widget (copied to dist/widget/ at build)
+      layout.json           # Card (352x288) + Expanded (576x288) text containers
+      manifest.json         # Config keys, 60s GET request, response map, bindings
+      fixture.json          # Sample data for the Even app's Add Widget preview
   scripts/
     build-stations.ts       # Generates stations.json from 511.org GTFS static data
   src/
@@ -144,12 +185,15 @@ glass-transit-511/
       display.ts            # Single-platform page rendering for G2
       input.ts              # SDK event handler (tap, scroll, quirk workarounds)
       stations.ts           # Per-platform page manager (BART API primary, GTFS-RT fallback)
+    widget/
+      format.ts             # Display-ready widget strings (shared with proxy/src/widget.ts)
     settings/
       SettingsApp.tsx        # Tabbed React UI (Departures, My Stations, Settings)
       StationSearch.tsx      # Fuzzy station search
       FavoritesList.tsx      # Stations with per-platform toggle buttons
       SettingsPanel.tsx      # BART key, intervals, Advanced (proxy/GTFS-RT config)
       DepartureView.tsx      # Live departure display filtered by favorited platforms
+      WidgetSettings.tsx     # Dashboard widget station picker (1/2 chips)
       search.ts             # Search algorithm (abbreviation expansion, aliases)
     lib/
       storage.ts            # Bridge/localStorage persistence
@@ -178,6 +222,7 @@ A GitHub Action (manual trigger) is also available — requires `API_511_KEY` in
 - **Rate limiting**: The community proxy's 511.org key allows 3,600 requests per hour (increased limit). Cloudflare Worker allows 100K requests/day. The app also tracks requests client-side in a sliding window. The BART Legacy API has no documented rate limit.
 - **Auto-sync**: Glasses display updates automatically when stations are added, removed, or platform toggles change on the phone.
 - **Dual-mode bootstrap**: Phone settings UI always renders (React). Glasses mode activates only inside the Even App WebView.
+- **Widget data path**: The widget can't run app code; the Even Realities App fetches `/widget` natively and maps the JSON into fixed text containers. So BART/GTFS-RT fetching, platform grouping, and formatting run in the Worker, reusing `parseBartEtd`, `extractArrivals`, and `src/widget/format.ts`. Widget settings are four plain storage keys (`widgetStationId`, `widgetPlatform`, `widgetStationId2`, `widgetPlatform2`) read by the manifest's `config`. Upstream responses are cached for 30s per Worker isolate.
 - **UTF-8 BOM handling**: 511.org prepends BOM to some protobuf responses — stripped before decode.
 
 ## Adapting for Other Transit Agencies
