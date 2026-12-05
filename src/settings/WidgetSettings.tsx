@@ -1,9 +1,9 @@
 /**
  * Dashboard widget settings.
  *
- * Picks which saved station platforms the Even Hub Dashboard widget shows:
- * - Station 1 (required): Card view + left column of Expanded view
- * - Station 2 (optional): right column of Expanded view
+ * Lists saved station platforms, each with two chips:
+ *   [1] Station 1 (required) — Card view + left column of Expanded view
+ *   [2] Station 2 (optional) — right column of Expanded view
  *
  * Values are written to plain bridge storage keys that
  * public/widget/manifest.json reads via source.localStorage.
@@ -23,46 +23,18 @@ interface Props {
   favorites: FavoriteEntry[]
 }
 
-type Slot = 'primary' | 'secondary'
-type Status = { kind: 'idle' } | { kind: 'saved' } | { kind: 'error'; message: string }
+type Status = 'idle' | 'saving' | 'saved' | 'error'
 
-const NONE = ''
-
-function encode(t: WidgetTargetSetting | null): string {
-  return t ? `${t.stationId}|${t.platform}` : NONE
+function same(a: WidgetTargetSetting | null, b: WidgetTargetSetting | null): boolean {
+  return !!a && !!b && a.stationId === b.stationId && a.platform === b.platform
 }
 
-function decode(v: string): WidgetTargetSetting | null {
-  if (!v) return null
-  const [stationId, platform] = v.split('|')
-  return { stationId, platform: Number(platform) }
-}
-
-function labelFor(t: WidgetTargetSetting): string {
+function shortLabel(t: WidgetTargetSetting | null): string {
+  if (!t) return '—'
   const station = getStation(t.stationId)
-  if (!station) return `${t.stationId} (not found)`
-  const agency = station.agency === 'BA' ? 'BART' : 'Muni'
+  if (!station) return 'unknown station'
   const plat = station.platformLabels[t.platform] ?? `Platform ${t.platform + 1}`
-  return `${station.name} (${agency}) — ${plat}`
-}
-
-const selectStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '0.6rem 0.75rem',
-  fontSize: '0.9rem',
-  background: '#252540',
-  color: '#e0e0e0',
-  border: '1px solid #444',
-  borderRadius: '0.5rem',
-  outline: 'none',
-  boxSizing: 'border-box',
-}
-
-const labelStyle: React.CSSProperties = {
-  fontSize: '0.8rem',
-  color: '#999',
-  marginBottom: '0.25rem',
-  display: 'block',
+  return `${station.name} · ${plat}`
 }
 
 const hintStyle: React.CSSProperties = {
@@ -71,14 +43,25 @@ const hintStyle: React.CSSProperties = {
   marginTop: '0.2rem',
 }
 
+function chipStyle(active: boolean, disabled: boolean): React.CSSProperties {
+  return {
+    width: '2.25rem',
+    padding: '0.35rem 0',
+    fontSize: '0.8rem',
+    fontWeight: active ? 700 : 500,
+    background: active ? '#e0e0e0' : '#1a1a2e',
+    color: active ? '#1a1a2e' : disabled ? '#3a3a4a' : '#999',
+    border: `1px solid ${active ? '#e0e0e0' : '#333'}`,
+    borderRadius: '0.375rem',
+    cursor: disabled ? 'default' : 'pointer',
+  }
+}
+
 export function WidgetSettings({ favorites }: Props) {
   const [primary, setPrimary] = useState<WidgetTargetSetting | null>(null)
   const [secondary, setSecondary] = useState<WidgetTargetSetting | null>(null)
   const [loaded, setLoaded] = useState(false)
-  const [status, setStatus] = useState<Record<Slot, Status>>({
-    primary: { kind: 'idle' },
-    secondary: { kind: 'idle' },
-  })
+  const [status, setStatus] = useState<Status>('idle')
 
   useEffect(() => {
     getWidgetSettings().then((s) => {
@@ -88,85 +71,163 @@ export function WidgetSettings({ favorites }: Props) {
     })
   }, [])
 
-  // Options: every favorited platform, plus any saved value no longer favorited.
-  const options: WidgetTargetSetting[] = favorites.map((f) => ({
+  if (!loaded) return null
+
+  // Rows: every favorited platform, plus saved choices that are no longer favorited.
+  const rows: WidgetTargetSetting[] = favorites.map((f) => ({
     stationId: f.stationId,
     platform: f.platform,
   }))
   for (const t of [primary, secondary]) {
-    if (t && !options.some((o) => encode(o) === encode(t))) options.push(t)
+    if (t && !rows.some((r) => same(r, t))) rows.push(t)
   }
 
-  async function save(slot: Slot, value: string) {
-    const target = decode(value)
-    const prev = slot === 'primary' ? primary : secondary
-    const set = slot === 'primary' ? setPrimary : setSecondary
-    set(target)
-    const ok = await saveWidgetTarget(slot, target)
-    if (!ok) set(prev)
-    setStatus((s) => ({
-      ...s,
-      [slot]: ok
-        ? { kind: 'saved' }
-        : { kind: 'error', message: 'Could not save. Please try again.' },
-    }))
+  // Group rows by station, keeping first-seen order (matches My Stations).
+  const groups = new Map<string, WidgetTargetSetting[]>()
+  for (const r of rows) {
+    const g = groups.get(r.stationId) ?? []
+    g.push(r)
+    groups.set(r.stationId, g)
+  }
+  for (const g of groups.values()) g.sort((a, b) => a.platform - b.platform)
+
+  async function apply(
+    nextPrimary: WidgetTargetSetting | null,
+    nextSecondary: WidgetTargetSetting | null
+  ) {
+    const prev = { primary, secondary }
+    setPrimary(nextPrimary)
+    setSecondary(nextSecondary)
+    setStatus('saving')
+
+    let ok = true
+    if (!same(prev.secondary, nextSecondary) && !(prev.secondary === null && nextSecondary === null)) {
+      ok = (await saveWidgetTarget('secondary', nextSecondary)) && ok
+    }
+    if (!same(prev.primary, nextPrimary)) {
+      ok = (await saveWidgetTarget('primary', nextPrimary)) && ok
+    }
+
+    if (!ok) {
+      setPrimary(prev.primary)
+      setSecondary(prev.secondary)
+    }
+    setStatus(ok ? 'saved' : 'error')
   }
 
-  if (!loaded) return null
+  function tapOne(row: WidgetTargetSetting) {
+    if (same(primary, row)) return // Station 1 is required; pick another to change it
+    // If this row was Station 2, it moves to Station 1.
+    apply(row, same(secondary, row) ? null : secondary)
+  }
 
-  function statusLine(slot: Slot) {
-    const s = status[slot]
-    if (s.kind === 'saved') return <div style={{ ...hintStyle, color: '#6c6' }}>Saved</div>
-    if (s.kind === 'error') return <div style={{ ...hintStyle, color: '#e66' }}>{s.message}</div>
-    return null
+  function tapTwo(row: WidgetTargetSetting) {
+    if (same(primary, row)) return // can't be both
+    apply(primary, same(secondary, row) ? null : row)
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
       <div style={{ fontSize: '1rem', fontWeight: 600, color: '#e0e0e0' }}>
         Dashboard Widget
       </div>
 
-      {favorites.length === 0 && !primary ? (
-        <div style={hintStyle}>
+      {rows.length === 0 ? (
+        <div style={{
+          padding: '1rem',
+          color: '#666',
+          textAlign: 'center',
+          fontSize: '0.875rem',
+          background: '#252540',
+          borderRadius: '0.5rem',
+        }}>
           Add a station in My Stations, then choose it here to show it on your Dashboard.
         </div>
       ) : (
         <>
-          <div>
-            <label style={labelStyle}>Station 1 (card and expanded view)</label>
-            <select
-              value={encode(primary)}
-              onChange={(e) => save('primary', e.target.value)}
-              style={selectStyle}
-            >
-              {!primary && <option value={NONE}>Choose a station…</option>}
-              {options.map((o) => (
-                <option key={encode(o)} value={encode(o)}>
-                  {labelFor(o)}
-                </option>
-              ))}
-            </select>
-            {statusLine('primary')}
+          <div style={{ fontSize: '0.75rem', color: '#999' }}>
+            Tap <b>1</b> for the main station (card view). Tap <b>2</b> to add a
+            second station to the expanded view.
           </div>
 
-          <div>
-            <label style={labelStyle}>Station 2 (expanded view, optional)</label>
-            <select
-              value={encode(secondary)}
-              onChange={(e) => save('secondary', e.target.value)}
-              style={selectStyle}
-            >
-              <option value={NONE}>None — show more of station 1</option>
-              {options.map((o) => (
-                <option key={encode(o)} value={encode(o)}>
-                  {labelFor(o)}
-                </option>
-              ))}
-            </select>
-            {statusLine('secondary')}
+          {[...groups.entries()].map(([stationId, platforms]) => {
+            const station = getStation(stationId)
+            const agency = station?.agency === 'BA' ? 'BART' : 'Muni'
+            return (
+              <div key={stationId} style={{
+                background: '#252540',
+                borderRadius: '0.5rem',
+                padding: '0.6rem 0.75rem',
+              }}>
+                <div>
+                  <span style={{ fontSize: '0.9rem' }}>{station?.name ?? stationId}</span>
+                  {station && (
+                    <span style={{
+                      background: station.agency === 'BA' ? '#0066cc' : '#cc3333',
+                      color: '#fff', padding: '0 0.3rem', borderRadius: '0.2rem',
+                      marginLeft: '0.4rem', fontSize: '0.65rem', fontWeight: 600,
+                    }}>{agency}</span>
+                  )}
+                </div>
+
+                {platforms.map((row) => {
+                  const isOne = same(primary, row)
+                  const isTwo = same(secondary, row)
+                  const label =
+                    station?.platformLabels[row.platform] ?? `Platform ${row.platform + 1}`
+                  return (
+                    <div key={row.platform} style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
+                      marginTop: '0.4rem',
+                    }}>
+                      <span style={{
+                        flex: 1,
+                        fontSize: '0.8rem',
+                        color: isOne || isTwo ? '#e0e0e0' : '#999',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}>{label}</span>
+                      <button
+                        onClick={() => tapOne(row)}
+                        aria-pressed={isOne}
+                        aria-label={`Use ${label} as widget station 1`}
+                        style={chipStyle(isOne, false)}
+                      >1</button>
+                      <button
+                        onClick={() => tapTwo(row)}
+                        disabled={isOne}
+                        aria-pressed={isTwo}
+                        aria-label={`Use ${label} as widget station 2`}
+                        style={chipStyle(isTwo, isOne)}
+                      >2</button>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })}
+
+          <div style={{ fontSize: '0.75rem', color: '#999', lineHeight: 1.5 }}>
+            <div>Card: {shortLabel(primary)}</div>
+            <div>
+              Expanded: {shortLabel(primary)}
+              {secondary ? ` + ${shortLabel(secondary)}` : ' (more departures)'}
+            </div>
           </div>
         </>
+      )}
+
+      {status === 'saved' && <div style={{ ...hintStyle, color: '#6c6' }}>Saved</div>}
+      {status === 'error' && (
+        <div style={{ ...hintStyle, color: '#e66' }}>Could not save. Please try again.</div>
+      )}
+      {!primary && rows.length > 0 && (
+        <div style={{ ...hintStyle, color: '#cc9' }}>
+          The widget will ask for setup until you pick station 1.
+        </div>
       )}
 
       <div style={hintStyle}>
