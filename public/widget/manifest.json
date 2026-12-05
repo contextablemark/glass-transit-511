@@ -1,0 +1,113 @@
+{
+  "layout": "layout.json",
+  "config": {
+    "station": {
+      "type": "string",
+      "source": {
+        "localStorage": "widgetStationId"
+      },
+      "required": true
+    },
+    "platform": {
+      "type": "string",
+      "source": {
+        "localStorage": "widgetPlatform"
+      },
+      "required": true,
+      "enum": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "station2": {
+      "type": "string",
+      "source": {
+        "localStorage": "widgetStationId2"
+      },
+      "required": false
+    },
+    "platform2": {
+      "type": "string",
+      "source": {
+        "localStorage": "widgetPlatform2"
+      },
+      "required": false
+    }
+  },
+  "interval": {
+    "seconds": 60
+  },
+  "data": {
+    "interval": 60,
+    "endpoint": "https://glass-transit-511-proxy.mark-83e.workers.dev/widget",
+    "request": {
+      "method": "GET",
+      "url": "https://glass-transit-511-proxy.mark-83e.workers.dev/widget",
+      "query": {
+        "station": {
+          "from": "config.station"
+        },
+        "platform": {
+          "from": "config.platform"
+        },
+        "station2": {
+          "from": "config.station2"
+        },
+        "platform2": {
+          "from": "config.platform2"
+        }
+      }
+    },
+    "responseMap": {
+      "cardTitle": "$.cardTitle",
+      "cardTrains": "$.cardTrains",
+      "leftTitle": "$.leftTitle",
+      "leftTrains": "$.leftTrains",
+      "rightTitle": "$.rightTitle",
+      "rightTrains": "$.rightTrains",
+      "updated": "$.updated"
+    }
+  },
+  "defaultData": {
+    "config": {
+      "station": "bart-902409",
+      "platform": "0",
+      "station2": "",
+      "platform2": ""
+    },
+    "response": {
+      "cardTitle": "Glass Transit",
+      "cardTrains": "Loading departures...",
+      "leftTitle": "Glass Transit",
+      "leftTrains": "Loading departures...",
+      "rightTitle": "",
+      "rightTrains": "",
+      "updated": "Updates every minute"
+    }
+  },
+  "bindings": {
+    "cardTitle": {
+      "from": "data.cardTitle"
+    },
+    "cardTrains": {
+      "from": "data.cardTrains"
+    },
+    "leftTitle": {
+      "from": "data.leftTitle"
+    },
+    "leftTrains": {
+      "from": "data.leftTrains"
+    },
+    "rightTitle": {
+      "from": "data.rightTitle"
+    },
+    "rightTrains": {
+      "from": "data.rightTrains"
+    },
+    "updated": {
+      "from": "data.updated"
+    }
+  }
+}

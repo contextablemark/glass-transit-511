@@ -1,0 +1,30 @@
+{
+  "card": {
+    "containerTotalNum": 3,
+    "textObject": [
+      { "containerID": 1, "containerName": "cardTitle",
+        "xPosition": 16, "yPosition": 4, "width": 320, "height": 56, "content": "Glass Transit" },
+      { "containerID": 2, "containerName": "cardTrains",
+        "xPosition": 16, "yPosition": 68, "width": 320, "height": 168, "content": "Loading departures..." },
+      { "containerID": 3, "containerName": "updated",
+        "xPosition": 16, "yPosition": 252, "width": 320, "height": 28, "content": "" }
+    ],
+    "imageObject": []
+  },
+  "expanded": {
+    "containerTotalNum": 5,
+    "textObject": [
+      { "containerID": 1, "containerName": "leftTitle",
+        "xPosition": 16, "yPosition": 4, "width": 264, "height": 56, "content": "Glass Transit" },
+      { "containerID": 2, "containerName": "leftTrains",
+        "xPosition": 16, "yPosition": 68, "width": 264, "height": 168, "content": "Loading departures..." },
+      { "containerID": 3, "containerName": "rightTitle",
+        "xPosition": 296, "yPosition": 4, "width": 264, "height": 56, "content": "" },
+      { "containerID": 4, "containerName": "rightTrains",
+        "xPosition": 296, "yPosition": 68, "width": 264, "height": 168, "content": "" },
+      { "containerID": 5, "containerName": "updated",
+        "xPosition": 16, "yPosition": 252, "width": 544, "height": 28, "content": "" }
+    ],
+    "imageObject": []
+  }
+}

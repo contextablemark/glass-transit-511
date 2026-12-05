@@ -1,0 +1,17 @@
+{
+  "config": {
+    "station": "bart-902409",
+    "platform": "0",
+    "station2": "muni-14006",
+    "platform2": "0"
+  },
+  "response": {
+    "cardTitle": "San Leandro\nBART | Plat. 1",
+    "cardTrains": "3m Berryessa 6c\n6m Dublin 6c\n18m Berryessa 9c\n21m Berryessa 6c\n26m Dublin 10c\n46m Dublin 6c",
+    "leftTitle": "San Leandro\nBART | Plat. 1",
+    "leftTrains": "3m Berryessa 6c\n6m Dublin 6c\n18m Berryessa 9c\n21m Berryessa 6c\n26m Dublin 10c\n46m Dublin 6c",
+    "rightTitle": "Church St & Dubo.\nMuni | NE Embarc.",
+    "rightTrains": "2m J Embarcadero\n9m N Embarcadero\n14m J Embarcadero\n19m N Embarcadero\n26m J Embarcadero\n31m N Embarcadero",
+    "updated": "Updated 8:15 AM"
+  }
+}
