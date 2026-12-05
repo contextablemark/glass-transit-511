@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0] - 2026-12-05
+
+### Added
+
+- **Dashboard widget**: Glanceable departures on the G2 Dashboard. The card view shows the next 6 departures for your main station platform; the expanded view adds an optional second station (or more departures for the first). Refreshes every minute while the Even app is running. Requires Even Realities App 2.5.0+.
+- **Widget station picker**: Settings tab lists your saved platforms with 1/2 toggles to choose the widget's main and second station.
+- **Widget backend**: The community proxy serves `GET /widget` with display-ready departure text (BART via the BART API with car counts, Muni via 511.org GTFS-RT).
+
+### Changed
+
+- **Even Hub SDK 0.0.16 / CLI 0.3.1**: `min_sdk_version` is now 0.0.16, required for widgets.
+
 ## [0.5.9] - 2026-04-13
 
 ### Fixed
