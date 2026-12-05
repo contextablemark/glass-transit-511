@@ -89,10 +89,17 @@ async function departuresFor(target: WidgetTarget, env: WidgetEnv): Promise<Trai
 
   if (station.agency === 'BA' && station.bartAbbr && env.BART_API_KEY) {
     try {
-      const parsed = parseBartEtd(station, await loadBartEtd(station.bartAbbr, env))
+      const etd = await loadBartEtd(station.bartAbbr, env)
+      const parsed = parseBartEtd(station, etd)
       if (parsed && parsed.platforms.some((p) => p.length > 0)) {
         return parsed.platforms[platform] ?? []
       }
+      // BART returns 200 with root.message.error for bad keys etc.
+      const message = (etd as { root?: { message?: unknown } }).root?.message
+      console.warn(
+        `[widget] BART API had no departures for ${station.bartAbbr}, using GTFS-RT.`,
+        message ? JSON.stringify(message).slice(0, 300) : ''
+      )
     } catch (err) {
       console.warn('[widget] BART API failed, falling back to GTFS-RT:', err)
     }
