@@ -12,7 +12,7 @@
 import type { Station, StationArrivals, TrainArrival, Settings } from '../types'
 // No key baked in — user must provide their own via settings
 
-interface BartEtdResponse {
+export interface BartEtdResponse {
   root: {
     station: Array<{
       name: string
@@ -56,59 +56,70 @@ export async function fetchBartArrivals(
     const resp = await fetch(url)
     if (!resp.ok) return null
     const data: BartEtdResponse = await resp.json()
-
-    const stationData = data.root?.station?.[0]
-    if (!stationData?.etd) return null
-
-    const now = Math.floor(Date.now() / 1000)
-    const numPlatforms = station.platformLabels.length
-    const platforms: TrainArrival[][] = Array.from({ length: numPlatforms }, () => [])
-
-    for (const etd of stationData.etd) {
-      // Skip trains whose destination is this station (terminating here)
-      if (etd.abbreviation === station.bartAbbr) continue
-
-      for (const est of etd.estimate) {
-        if (est.cancelflag === '1') continue
-
-        const mins = est.minutes === 'Leaving' ? 0 : parseInt(est.minutes) || 0
-        const platformNum = parseInt(est.platform) || 1
-        const platformIndex = platformNum - 1 // API uses 1-based, we use 0-based
-
-        // Capitalize color for display: "YELLOW" → "Yellow"
-        const colorDisplay = est.color
-          ? est.color.charAt(0) + est.color.slice(1).toLowerCase()
-          : ''
-
-        const arrival: TrainArrival = {
-          route: colorDisplay,
-          stopId: `platform-${est.platform}`,
-          arrivalTime: now + mins * 60,
-          minutesAway: mins,
-          terminal: etd.destination,
-          cars: parseInt(est.length) || undefined,
-          color: colorDisplay,
-        }
-
-        if (platformIndex >= 0 && platformIndex < numPlatforms) {
-          platforms[platformIndex].push(arrival)
-        }
-      }
-    }
-
-    // Sort each platform by minutes away
-    for (const p of platforms) {
-      p.sort((a, b) => a.minutesAway - b.minutesAway)
-    }
-
-    return {
-      stationId: station.id,
-      platforms,
-      fetchedAt: now,
-      source: 'bart-api',
-    }
+    return parseBartEtd(station, data)
   } catch (err) {
     console.warn('[bart-api] fetch failed:', err)
     return null
+  }
+}
+
+/**
+ * Convert a BART ETD API response into per-platform arrivals.
+ * Pure — shared by the client and the widget backend (proxy/).
+ * Returns null if the response has no departure data.
+ */
+export function parseBartEtd(
+  station: Station,
+  data: BartEtdResponse,
+  now: number = Math.floor(Date.now() / 1000)
+): StationArrivals | null {
+  const stationData = data.root?.station?.[0]
+  if (!stationData?.etd) return null
+
+  const numPlatforms = station.platformLabels.length
+  const platforms: TrainArrival[][] = Array.from({ length: numPlatforms }, () => [])
+
+  for (const etd of stationData.etd) {
+    // Skip trains whose destination is this station (terminating here)
+    if (etd.abbreviation === station.bartAbbr) continue
+
+    for (const est of etd.estimate) {
+      if (est.cancelflag === '1') continue
+
+      const mins = est.minutes === 'Leaving' ? 0 : parseInt(est.minutes) || 0
+      const platformNum = parseInt(est.platform) || 1
+      const platformIndex = platformNum - 1 // API uses 1-based, we use 0-based
+
+      // Capitalize color for display: "YELLOW" → "Yellow"
+      const colorDisplay = est.color
+        ? est.color.charAt(0) + est.color.slice(1).toLowerCase()
+        : ''
+
+      const arrival: TrainArrival = {
+        route: colorDisplay,
+        stopId: `platform-${est.platform}`,
+        arrivalTime: now + mins * 60,
+        minutesAway: mins,
+        terminal: etd.destination,
+        cars: parseInt(est.length) || undefined,
+        color: colorDisplay,
+      }
+
+      if (platformIndex >= 0 && platformIndex < numPlatforms) {
+        platforms[platformIndex].push(arrival)
+      }
+    }
+  }
+
+  // Sort each platform by minutes away
+  for (const p of platforms) {
+    p.sort((a, b) => a.minutesAway - b.minutesAway)
+  }
+
+  return {
+    stationId: station.id,
+    platforms,
+    fetchedAt: now,
+    source: 'bart-api',
   }
 }
